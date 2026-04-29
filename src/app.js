@@ -1,32 +1,62 @@
-import express from "express"
-import cors from "cors"
-import cookieParser from "cookie-parser"
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
 
 const app = express();
 
-app.use(cors({
-  origin: process.env.CORS_ORIGIN,
-  credentials: true
-}))
+/* =========================
+   ✅ CORS CONFIG (FIXED)
+========================= */
 
-app.use(express.json({limit: "16kb"}))
-app.use(express.urlencoded({limit: "16kb", extended: true}))
-app.use(express.static("public"))
-app.use(cookieParser())
+const allowedOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim());
 
-// Default route to test if the server is running
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      // allow requests without origin (Postman, mobile apps)
+      if (!origin) return callback(null, true);
+
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, origin); // ✅ send ONLY matching origin
+      }
+
+      console.log("❌ Blocked by CORS:", origin);
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
+
+/* =========================
+   ✅ MIDDLEWARES
+========================= */
+
+app.use(express.json({ limit: "16kb" }));
+app.use(express.urlencoded({ limit: "16kb", extended: true }));
+app.use(express.static("public"));
+app.use(cookieParser());
+
+/* =========================
+   ✅ TEST ROUTE
+========================= */
+
 app.get("/", (req, res) => {
-  res.send("Server is running!");
+  res.send("Server is running 🚀");
 });
 
-// importing routes
-import commentRoute from "./routes/comment.routes.js"
-import friendRoute from "./routes/friendRequests.routes.js"
-import postRoute from "./routes/post.routes.js"
-import saves from "./routes/saves.routes.js"
-import userRoute from "./routes/user.routes.js"
-import storyRoute from "./routes/story.routes.js"
-import notificationRoute from "./routes/notification.routes.js"
+/* =========================
+   ✅ ROUTES
+========================= */
+
+import commentRoute from "./routes/comment.routes.js";
+import friendRoute from "./routes/friendRequests.routes.js";
+import postRoute from "./routes/post.routes.js";
+import saves from "./routes/saves.routes.js";
+import userRoute from "./routes/user.routes.js";
+import storyRoute from "./routes/story.routes.js";
+import notificationRoute from "./routes/notification.routes.js";
 
 app.use("/api/comments", commentRoute);
 app.use("/api/friendRequests", friendRoute);
@@ -36,15 +66,21 @@ app.use("/api/saves", saves);
 app.use("/api/user", userRoute);
 app.use("/api/story", storyRoute);
 
+/* =========================
+   ✅ ERROR HANDLER
+========================= */
+
 app.use((err, req, res, next) => {
+  console.error("🔥 Error:", err.message);
+
   const statusCode = err.statusCode || 500;
 
   res.status(statusCode).json({
     success: false,
     statusCode,
-    message: err.message || 'Internal server error',
+    message: err.message || "Internal server error",
     errors: err.errors || [],
   });
 });
 
-export {app}
+export { app };
